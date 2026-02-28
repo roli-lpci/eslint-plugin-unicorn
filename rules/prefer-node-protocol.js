@@ -1,4 +1,4 @@
-import isBuiltinModule from 'is-builtin-module';
+import {isBuiltin} from 'node:module';
 import {
 	isStaticRequire,
 	isMethodCall,
@@ -9,6 +9,13 @@ const messages = {
 	[MESSAGE_ID]: 'Prefer `node:{{moduleName}}` over `{{moduleName}}`.',
 };
 const NODE_PROTOCOL = 'node:';
+
+// `module.isBuiltin()` includes deprecated and internal modules that should not
+// be suggested with the `node:` protocol prefix.
+const deprecatedBuiltins = new Set(['punycode', 'sys', 'node:punycode', 'node:sys']);
+const isSuggestableBuiltin = name => isBuiltin(name)
+	&& !name.startsWith('_') && !name.startsWith('node:_')
+	&& !deprecatedBuiltins.has(name);
 
 /**
 @param {import('eslint').Rule.RuleContext} context
@@ -47,8 +54,8 @@ const create = context => {
 		if (!(
 			typeof value === 'string'
 			&& !value.startsWith(NODE_PROTOCOL)
-			&& isBuiltinModule(value)
-			&& isBuiltinModule(`${NODE_PROTOCOL}${value}`)
+			&& isSuggestableBuiltin(value)
+			&& isSuggestableBuiltin(`${NODE_PROTOCOL}${value}`)
 		)) {
 			return;
 		}
